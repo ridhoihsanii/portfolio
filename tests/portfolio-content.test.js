@@ -161,9 +161,19 @@ test('portfolio and CV show the approved performance achievements', () => {
 });
 
 test('mobile menu communicates its state and game canvas has a label', () => {
+  const game = fs.readFileSync(path.join(root, 'warehouse-rush.html'), 'utf8');
   assert.match(index, /id="hamburger"[^>]*aria-controls="navLinks"[^>]*aria-expanded="false"/);
-  assert.match(index, /<canvas[^>]+id="wrCanvas"[^>]+aria-label="[^"]+"/);
+  assert.match(index, /href="warehouse-rush\.html"/);
+  assert.match(game, /<canvas[^>]+id="wrCanvas"[^>]+aria-label="[^"]+"/);
   assert.match(script, /setAttribute\('aria-expanded'/);
+});
+
+test('updated game assets avoid stale cached versions', () => {
+  const game = fs.readFileSync(path.join(root, 'warehouse-rush.html'), 'utf8');
+  assert.match(index, /assets\/css\/warehouse-rush\.css\?v=/);
+  assert.match(game, /assets\/css\/warehouse-rush\.css\?v=/);
+  assert.match(game, /assets\/js\/warehouse-rush\.js\?v=/);
+  assert.match(game, /firebase-config\.js\?v=/);
 });
 
 test('portfolio initializes even if the animation library is unavailable', () => {

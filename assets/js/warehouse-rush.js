@@ -16,6 +16,14 @@
   function levelFor(wpm) {
     return levels.find(([minimum]) => wpm >= minimum)[1];
   }
+  function countdownAt(elapsed) {
+    if (elapsed >= 3000) return null;
+    const time = Math.max(0, elapsed);
+    const label = time >= 2750 ? 'GO!' : String(3 - Math.floor(time / 1000));
+    const progress = label === 'GO!' ? (time - 2750) / 250 :
+      (time % 1000) / (label === '1' ? 750 : 1000);
+    return { label, scale: .88 + .18 * progress, opacity: Math.min(1, .35 + progress * 5, (1 - progress) * 5) };
+  }
   function rankLeaderboard(entries) {
     const seen = new Set();
     return entries.filter(entry => {
@@ -142,7 +150,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { createGame, levelFor, rankLeaderboard, parseLeaderboard };
+    module.exports = { createGame, levelFor, rankLeaderboard, parseLeaderboard, countdownAt };
     return;
   }
 
@@ -150,6 +158,7 @@
   if (!root) return;
   const byId = id => document.getElementById('wr' + id);
   const canvas = byId('Canvas');
+  const shell = document.getElementById('wrShell');
   const ctx = canvas.getContext('2d');
   const game = createGame(Math.random);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -158,7 +167,8 @@
     'Overlay', 'Start', 'Typing', 'Backspace', 'Records', 'Announce', 'Results', 'Retry', 'FinalWpm', 'FinalAccuracy',
     'Registration', 'RegistrationForm',
     'Name', 'Countdown', 'RegistrationBoard', 'Leaderboard', 'FullBoard', 'ViewBoard', 'BackResults',
-    'BackRegistration', 'BoardRegistration', 'FinalPlayer', 'FinalLevel', 'Placement',
+    'BackRegistration', 'BoardRegistration', 'FinalPlayer', 'FinalLevel', 'Placement', 'RetrySave',
+    'FinalRaw', 'FinalCorrect', 'FinalIncorrect', 'FinalCorrected', 'FinalWords', 'FinalConsistency',
     'RegistrationStorage', 'ResultsStorage', 'BoardStorage']
     .forEach(name => { ui[name] = byId(name); });
   let audio = null;
@@ -178,11 +188,17 @@
   let leaderboard = [];
   let currentResultId = null;
   let resultSaved = false;
-  let resultSequence = 0;
-  let countdownTimer = 0;
+  let pendingSubmission = null;
+  let submissionState = 'idle';
+  let boardState = 'loading';
+  let boardError = '';
+  let stopLeaderboard = null;
+  const unconfirmedIds = new Set();
+  let globalStore = window._firebaseDB && window.firebase && window.WarehouseLeaderboard ?
+    window.WarehouseLeaderboard.createStore(window._firebaseDB, window.firebase.database.ServerValue) : null;
+  let countdownFrame = 0;
   let countdownEnds = 0;
   let countdownRemaining = 0;
-  let goVisible = false;
   let storageMessage = '';
 
   function storageError(error) {
@@ -211,8 +227,6 @@
   }
   const records = { bestWpm: readNumber('bestWpm', 0), bestAccuracy: readNumber('bestAccuracy', null),
     results: { 60: readBest(60) } };
-  try { leaderboard = parseLeaderboard(localStorage.getItem('warehouseRush.typing60.leaderboard')); }
-  catch (error) { storageError(error); }
   if (records.bestAccuracy > 100) records.bestAccuracy = null;
   function save(key, value) {
     try { localStorage.setItem('warehouseRush.typing60.' + key, typeof value === 'object' ? JSON.stringify(value) : String(value)); }
@@ -236,36 +250,108 @@
   function recordLeaderboard() {
     if (resultSaved) return;
     resultSaved = true;
-    let id;
-    do { id = Date.now().toString(36) + '-' + (++resultSequence).toString(36) + '-' + Math.random().toString(36).slice(2); }
-    while (leaderboard.some(entry => entry.id === id));
-    const result = {
-      id, playerName, netWpm: game.wpm, rawWpm: game.rawWpm, accuracy: game.accuracy,
+    const values = {
+      playerName, netWpm: game.wpm, rawWpm: game.rawWpm, accuracy: game.accuracy,
       level: levelFor(game.wpm), correctCharacters: game.correct, incorrectCharacters: game.incorrect,
-      correctedTypos: game.corrected, completedWords: game.sorted, consistency: game.consistency,
-      date: new Date().toISOString()
+      correctedTypos: game.corrected, completedWords: game.sorted, duration: game.duration
     };
-    leaderboard = rankLeaderboard([...leaderboard, result]);
-    currentResultId = id;
-    const rank = leaderboard.findIndex(entry => entry.id === id) + 1;
-    ui.Placement.textContent = rank === 1 ? 'NEW RECORD! YOU ARE NUMBER 1!' : rank > 1 ?
-      'CONGRATULATIONS! YOU ENTERED THE TOP 10!' : 'GOOD JOB! KEEP PRACTICING TO REACH THE TOP 10!';
-    try { localStorage.setItem('warehouseRush.typing60.leaderboard', JSON.stringify(leaderboard)); }
-    catch (error) { storageError(error); }
+    if (game.consistency !== null) values.consistency = game.consistency;
+    pendingSubmission = globalStore ? globalStore.newResult(values) : values;
+    currentResultId = pendingSubmission.id || null;
+    if (currentResultId) unconfirmedIds.add(currentResultId);
+    submitResult();
+  }
+  function loadFirebaseScript(url) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      const timer = setTimeout(() => {
+        script.remove();
+        reject(new Error('Firebase SDK request timed out.'));
+      }, 12000);
+      script.onload = () => { clearTimeout(timer); resolve(); };
+      script.onerror = () => {
+        clearTimeout(timer);
+        script.remove();
+        reject(new Error('Firebase SDK could not be loaded.'));
+      };
+      script.src = url;
+      document.head.appendChild(script);
+    });
+  }
+  async function connectGlobalStore() {
+    if (globalStore) return;
+    if (!window.firebase) await loadFirebaseScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+    if (typeof window.firebase.database !== 'function') {
+      await loadFirebaseScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js');
+    }
+    if (!window.initializePortfolioFirebase || !window.initializePortfolioFirebase()) {
+      throw new Error('Firebase is not configured.');
+    }
+    globalStore = window.WarehouseLeaderboard.createStore(window._firebaseDB, window.firebase.database.ServerValue);
+    boardState = 'loading';
     renderBoards();
+    subscribeLeaderboard();
+  }
+  async function submitResult() {
+    if (!pendingSubmission || submissionState === 'saving') return;
+    let result = pendingSubmission;
+    submissionState = 'saving';
+    ui.Placement.textContent = 'SAVING YOUR RESULT TO THE GLOBAL LEADERBOARD...';
+    sync();
+    try {
+      await connectGlobalStore();
+      if (pendingSubmission !== result) return;
+      if (!result.id) {
+        result = globalStore.newResult(result);
+        pendingSubmission = result;
+        currentResultId = result.id;
+        unconfirmedIds.add(result.id);
+      }
+      await globalStore.save(result);
+      unconfirmedIds.delete(result.id);
+      const entries = await globalStore.getTop();
+      if (pendingSubmission !== result) { renderBoards(); return; }
+      leaderboard = entries;
+      boardState = 'ready';
+      submissionState = 'saved';
+      renderBoards();
+      updatePlacement();
+    } catch (error) {
+      if (pendingSubmission !== result) return;
+      console.warn('Warehouse Rush: unable to confirm global result.', error);
+      submissionState = 'error';
+      ui.Placement.textContent = 'COULD NOT CONFIRM YOUR GLOBAL RESULT. PLEASE RETRY.';
+    }
+    sync();
+  }
+  function updatePlacement() {
+    if (submissionState !== 'saved' || boardState !== 'ready') return;
+    const rank = leaderboard.findIndex(entry => entry.id === currentResultId) + 1;
+    ui.Placement.textContent = rank === 1 ? 'NEW WORLD RECORD! YOU ARE NUMBER 1!' : rank > 1 ?
+      `CONGRATULATIONS! YOU ENTERED THE GLOBAL TOP 10! RANK ${rank}.` :
+      'GOOD JOB! KEEP PRACTICING TO REACH THE GLOBAL TOP 10!';
   }
   function renderBoards() {
     [ui.RegistrationBoard, ui.FullBoard].forEach(body => {
       body.replaceChildren();
-      if (!leaderboard.length) {
+      if (boardState !== 'ready') {
         const row = body.insertRow();
         const cell = row.insertCell();
-        cell.colSpan = 5; cell.className = 'wr-empty'; cell.textContent = 'NO RESULTS YET. START THE FIRST SHIFT!';
+        cell.colSpan = 5; cell.className = 'wr-empty';
+        cell.textContent = boardState === 'loading' ? 'LOADING GLOBAL LEADERBOARD...' : boardError;
         return;
       }
-      leaderboard.forEach((entry, index) => {
+      const visible = leaderboard.filter(entry => !unconfirmedIds.has(entry.id));
+      if (!visible.length) {
         const row = body.insertRow();
-        if (entry.id === currentResultId) row.className = 'wr-current';
+        const cell = row.insertCell();
+        cell.colSpan = 5; cell.className = 'wr-empty';
+        cell.textContent = leaderboard.length ? 'WAITING FOR SERVER CONFIRMATION...' : 'NO RESULTS YET. START THE FIRST SHIFT!';
+        return;
+      }
+      visible.forEach((entry, index) => {
+        const row = body.insertRow();
+        if (submissionState === 'saved' && entry.id === currentResultId) row.className = 'wr-current';
         [String(index + 1), entry.playerName, entry.netWpm.toFixed(1), entry.accuracy.toFixed(1) + '%', levelFor(entry.netWpm)]
           .forEach(value => { row.insertCell().textContent = value; });
       });
@@ -305,10 +391,14 @@
     ui.Backspace.disabled = screen !== 'playing';
     ui.Start.disabled = !ui.Name.value.trim();
     ui.Records.textContent = `BEST NET WPM: ${records.bestWpm.toFixed(1)} · BEST ACCURACY: ${records.bestAccuracy === null ? '—' : records.bestAccuracy.toFixed(1) + '%'}`;
-    ui.Overlay.hidden = screen !== 'countdown' && !goVisible;
+    ui.Overlay.hidden = screen !== 'countdown';
     ui.Registration.hidden = screen !== 'registration';
     ui.Results.hidden = screen !== 'results';
     ui.Leaderboard.hidden = screen !== 'leaderboard';
+    ui.RetrySave.hidden = submissionState !== 'error';
+    ui.Retry.disabled = submissionState === 'saving';
+    ui.BackRegistration.disabled = submissionState === 'saving';
+    ui.BoardRegistration.disabled = submissionState === 'saving';
     [ui.RegistrationStorage, ui.ResultsStorage, ui.BoardStorage].forEach(item => { item.textContent = storageMessage; });
     if (screen === 'results') {
       ui.FinalPlayer.textContent = playerName;
@@ -316,6 +406,12 @@
       ui.FinalLevel.dataset.level = levelFor(game.wpm).toLowerCase();
       ui.FinalWpm.textContent = game.wpm.toFixed(1);
       ui.FinalAccuracy.textContent = game.accuracy.toFixed(1) + '%';
+      ui.FinalRaw.textContent = game.rawWpm.toFixed(1);
+      ui.FinalCorrect.textContent = game.correct;
+      ui.FinalIncorrect.textContent = game.incorrect;
+      ui.FinalCorrected.textContent = game.corrected;
+      ui.FinalWords.textContent = game.sorted;
+      ui.FinalConsistency.textContent = game.consistency === null ? '—' : game.consistency.toFixed(1) + '%';
     }
   }
   function events() {
@@ -333,7 +429,7 @@
       if (event.type === 'over') {
         clearTimeout(timer); timer = 0;
         cancelAnimationFrame(frame); frame = 0;
-        screen = 'results'; goVisible = false;
+        screen = 'results';
         saveResult(); recordLeaderboard(); ended = true;
       }
       if (event.type === 'good' || event.type === 'bad') {
@@ -363,9 +459,6 @@
     clearTimeout(timer); timer = 0;
     cancelAnimationFrame(frame); frame = 0;
     screen = 'playing';
-    goVisible = true;
-    ui.Countdown.textContent = 'GO!';
-    ui.Overlay.classList.add('wr-go');
     game.start(performance.now() / 1000);
     feedback = null; speedNotice = 0; particles = []; flights = []; actor = 0;
     lastTime = 0;
@@ -375,28 +468,34 @@
     draw();
     ui.Typing.focus({ preventScroll: true });
     schedule();
-    countdownTimer = setTimeout(() => { goVisible = false; sync(); }, 650);
   }
   function countdownTick() {
+    countdownFrame = 0;
     if (screen !== 'countdown') return;
-    const remaining = countdownEnds - performance.now();
-    if (remaining <= 0) { start(); return; }
-    const number = Math.ceil(remaining / 1000);
-    if (ui.Countdown.textContent !== String(number)) {
-      ui.Countdown.textContent = String(number);
-      ui.Countdown.style.animation = 'none';
-      void ui.Countdown.offsetWidth;
-      ui.Countdown.style.animation = '';
+    const state = countdownAt(3000 - (countdownEnds - performance.now()));
+    if (!state) { start(); return; }
+    if (ui.Countdown.textContent !== state.label) {
+      ui.Countdown.textContent = state.label;
+      ui.Overlay.classList.toggle('wr-go', state.label === 'GO!');
     }
-    countdownTimer = setTimeout(countdownTick, Math.max(1, remaining - (number - 1) * 1000));
+    if (!reducedMotion.matches) {
+      ui.Countdown.style.transform = `scale(${state.scale})`;
+      ui.Countdown.style.opacity = String(state.opacity);
+    } else {
+      ui.Countdown.style.transform = '';
+      ui.Countdown.style.opacity = '';
+    }
+    countdownFrame = requestAnimationFrame(countdownTick);
   }
   function beginCountdown() {
-    clearTimeout(countdownTimer);
+    cancelAnimationFrame(countdownFrame); countdownFrame = 0;
     clearTimeout(timer); timer = 0;
     cancelAnimationFrame(frame); frame = 0;
     resultSaved = false;
     currentResultId = null;
-    screen = 'countdown'; goVisible = false;
+    pendingSubmission = null;
+    submissionState = 'idle';
+    screen = 'countdown';
     ui.Overlay.classList.remove('wr-go');
     countdownEnds = performance.now() + 3000;
     ui.Countdown.textContent = '3';
@@ -405,8 +504,8 @@
     countdownTick();
   }
   function registration() {
-    clearTimeout(countdownTimer);
-    screen = 'registration'; goVisible = false;
+    cancelAnimationFrame(countdownFrame); countdownFrame = 0;
+    screen = 'registration';
     renderBoards(); sync();
     ui.Name.focus({ preventScroll: true });
   }
@@ -424,10 +523,32 @@
     const rect = canvas.getBoundingClientRect();
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.max(1, Math.round(rect.width * ratio));
-    canvas.height = Math.max(1, Math.round(rect.width * ratio / 2));
-    ctx.setTransform(canvas.width / 960, 0, 0, canvas.height / 480, 0, 0);
+    canvas.height = Math.max(1, Math.round(rect.height * ratio));
     ctx.imageSmoothingEnabled = false;
     draw();
+  }
+  const viewport = window.visualViewport;
+  let viewportWidth = window.innerWidth;
+  let viewportHeight = window.innerHeight;
+  function updateViewport() {
+    const width = viewport ? viewport.width : window.innerWidth;
+    const height = viewport ? viewport.height : window.innerHeight;
+    const typing = document.activeElement === ui.Typing;
+    const enteringName = document.activeElement === ui.Name;
+    if (Math.abs(window.innerWidth - viewportWidth) > 80) {
+      viewportWidth = window.innerWidth;
+      viewportHeight = Math.max(window.innerHeight, height);
+    } else if (!typing && !enteringName) {
+      viewportHeight = Math.max(window.innerHeight, height);
+    } else {
+      viewportHeight = Math.max(viewportHeight, window.innerHeight, height);
+    }
+    shell.style.setProperty('--wr-viewport-width', width + 'px');
+    shell.style.setProperty('--wr-viewport-height', height + 'px');
+    shell.style.setProperty('--wr-viewport-top', (viewport ? viewport.offsetTop : 0) + 'px');
+    shell.style.setProperty('--wr-viewport-left', (viewport ? viewport.offsetLeft : 0) + 'px');
+    root.classList.toggle('wr-keyboard-open', typing && viewportHeight - height > 120);
+    resize();
   }
   function box(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
   function text(value, x, y, color, size, align) {
@@ -435,6 +556,18 @@
     ctx.textAlign = align || 'left'; ctx.fillText(value, x, y);
   }
   function draw() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#192d40';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const parcel = game.active;
+    const compact = canvas.getBoundingClientRect().width <= 700 || root.classList.contains('wr-keyboard-open');
+    if (compact && parcel) {
+      const scale = Math.min(canvas.width / Math.max(480, parcel.width + 60), canvas.height / 125);
+      ctx.setTransform(scale, 0, 0, scale, canvas.width / 2 - (parcel.x + parcel.width / 2) * scale, canvas.height / 2 - 237 * scale);
+    } else {
+      const scale = Math.min(canvas.width / 960, canvas.height / 480);
+      ctx.setTransform(scale, 0, 0, scale, (canvas.width - 960 * scale) / 2, (canvas.height - 480 * scale) / 2);
+    }
     box(0, 0, 960, 480, '#192d40');
     box(0, 0, 960, 195, '#223b50');
     for (let x = 25; x < 960; x += 155) {
@@ -558,9 +691,13 @@
     if (!name) return;
     playerName = name;
     ui.Name.value = name;
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(error => console.warn('Warehouse Rush fullscreen unavailable:', error));
+    }
     beginCountdown();
   });
   ui.Retry.addEventListener('click', beginCountdown);
+  ui.RetrySave.addEventListener('click', submitResult);
   ui.ViewBoard.addEventListener('click', () => { screen = 'leaderboard'; renderBoards(); sync(); ui.BackResults.focus({ preventScroll: true }); });
   ui.BackResults.addEventListener('click', () => { screen = 'results'; sync(); ui.ViewBoard.focus({ preventScroll: true }); });
   ui.BackRegistration.addEventListener('click', registration);
@@ -573,10 +710,18 @@
     beep('good');
   });
   ui.Typing.addEventListener('keydown', event => {
-    if (event.key === 'Backspace') {
+    if (screen === 'playing' && event.ctrlKey && ['+', '=', '-', '_', '0'].includes(event.key)) {
+      event.preventDefault(); event.stopPropagation();
+    } else if (event.cancelable && event.key === 'Backspace') {
       event.preventDefault(); event.stopPropagation(); backspace();
-    } else if (!event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.length === 1) {
+    } else if (event.cancelable && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.length === 1) {
       event.preventDefault(); event.stopPropagation(); type(event.key);
+    }
+  });
+  ui.Typing.addEventListener('beforeinput', event => {
+    if (!event.isComposing && event.inputType === 'deleteContentBackward' && event.cancelable) {
+      event.preventDefault();
+      backspace();
     }
   });
   ui.Typing.addEventListener('input', event => {
@@ -588,6 +733,9 @@
   });
   ui.Typing.addEventListener('paste', event => event.preventDefault());
   ui.Typing.addEventListener('drop', event => event.preventDefault());
+  canvas.addEventListener('wheel', event => {
+    if (screen === 'playing' && event.ctrlKey) event.preventDefault();
+  }, { passive: false });
   ui.Backspace.addEventListener('click', () => {
     backspace();
     if (game.state === 'PLAYING') ui.Typing.focus({ preventScroll: true });
@@ -597,10 +745,9 @@
       cancelAnimationFrame(frame); frame = 0; lastTime = 0;
       if (screen === 'countdown') {
         countdownRemaining = Math.max(0, countdownEnds - performance.now());
-        clearTimeout(countdownTimer);
+        cancelAnimationFrame(countdownFrame); countdownFrame = 0;
       }
     } else if (screen === 'countdown') {
-      clearTimeout(countdownTimer);
       countdownEnds = performance.now() + countdownRemaining;
       countdownTick();
     } else if (screen === 'playing') {
@@ -610,6 +757,35 @@
       ui.Retry.focus({ preventScroll: true });
     }
   });
-  window.addEventListener('resize', resize);
-  renderBoards(); sync(); resize();
+  window.addEventListener('resize', updateViewport);
+  if (viewport) {
+    viewport.addEventListener('resize', updateViewport);
+    viewport.addEventListener('scroll', updateViewport);
+  }
+  ui.Typing.addEventListener('focus', updateViewport);
+  ui.Typing.addEventListener('blur', () => setTimeout(updateViewport, 0));
+  function subscribeLeaderboard() {
+    if (!globalStore || stopLeaderboard) return;
+    stopLeaderboard = globalStore.listen(entries => {
+      leaderboard = entries;
+      boardState = 'ready';
+      renderBoards();
+      updatePlacement();
+    }, error => {
+      console.warn('Warehouse Rush: global leaderboard unavailable.', error);
+      boardState = 'error';
+      boardError = 'GLOBAL LEADERBOARD UNAVAILABLE. CHECK YOUR CONNECTION.';
+      if (submissionState === 'saved') ui.Placement.textContent = 'RESULT SAVED. GLOBAL RANK IS CURRENTLY UNAVAILABLE.';
+      renderBoards();
+    });
+  }
+  if (!globalStore) {
+    boardState = 'error';
+    boardError = 'GLOBAL LEADERBOARD UNAVAILABLE. CHECK YOUR CONNECTION.';
+  }
+  window.addEventListener('pagehide', () => {
+    if (stopLeaderboard) { stopLeaderboard(); stopLeaderboard = null; }
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) subscribeLeaderboard(); });
+  renderBoards(); sync(); updateViewport(); subscribeLeaderboard();
 }());

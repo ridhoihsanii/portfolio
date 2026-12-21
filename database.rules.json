@@ -1,0 +1,48 @@
+{
+  "rules": {
+    "portfolio": {
+      "likes": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "game": {
+      "highscores": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "warehouseRush": {
+      "results": {
+        ".read": true,
+        "$id": {
+          ".write": "!data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['id', 'playerName', 'netWpm', 'rawWpm', 'accuracy', 'level', 'correctCharacters', 'incorrectCharacters', 'correctedTypos', 'completedWords', 'duration', 'speedUnits', 'accuracyUnits', 'createdAt'])",
+          "id": { ".validate": "newData.isString() && newData.val() === $id && newData.val().length <= 128" },
+          "playerName": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16 && newData.val().matches(/^[^ ](.*[^ ])?$/)" },
+          "netWpm": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2000 && newData.val() <= newData.parent().child('rawWpm').val()" },
+          "rawWpm": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2000 && newData.val() >= (newData.parent().child('correctCharacters').val() + newData.parent().child('incorrectCharacters').val()) / 5 - 0.00001 && newData.val() <= (newData.parent().child('correctCharacters').val() + newData.parent().child('incorrectCharacters').val()) / 5 + 0.00001" },
+          "accuracy": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && ((newData.parent().child('correctCharacters').val() + newData.parent().child('incorrectCharacters').val() === 0 && newData.val() === 100) || (newData.parent().child('correctCharacters').val() + newData.parent().child('incorrectCharacters').val() > 0 && newData.val() >= 100 * newData.parent().child('correctCharacters').val() / (newData.parent().child('correctCharacters').val() + newData.parent().child('incorrectCharacters').val()) - 0.00001 && newData.val() <= 100 * newData.parent().child('correctCharacters').val() / (newData.parent().child('correctCharacters').val() + newData.parent().child('incorrectCharacters').val()) + 0.00001))" },
+          "level": { ".validate": "newData.isString() && (newData.val() === 'Beginner' || newData.val() === 'Novice' || newData.val() === 'Intermediate' || newData.val() === 'Competent' || newData.val() === 'Proficient' || newData.val() === 'Advanced' || newData.val() === 'Expert' || newData.val() === 'Master' || newData.val() === 'Elite')" },
+          "correctCharacters": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000 && newData.val() % 1 === 0 && newData.val() + newData.parent().child('incorrectCharacters').val() <= 10000" },
+          "incorrectCharacters": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000 && newData.val() % 1 === 0" },
+          "correctedTypos": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('incorrectCharacters').val() && newData.val() % 1 === 0" },
+          "completedWords": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('correctCharacters').val() && newData.val() % 1 === 0" },
+          "consistency": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+          "duration": { ".validate": "newData.val() === 60" },
+          "speedUnits": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000 && newData.val() % 1 === 0 && newData.val() >= newData.parent().child('netWpm').val() * 5 - 0.00001 && newData.val() <= newData.parent().child('netWpm').val() * 5 + 0.00001" },
+          "accuracyUnits": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && newData.val() % 1 === 0 && newData.val() > newData.parent().child('accuracy').val() * 1000000 - 0.5 && newData.val() <= newData.parent().child('accuracy').val() * 1000000 + 0.5" },
+          "createdAt": { ".validate": "newData.isNumber() && newData.val() === now && newData.val() < 8999999999999" },
+          "$other": { ".validate": false }
+        }
+      },
+      "ranking": {
+        ".read": true,
+        "$rank": {
+          ".write": "!data.exists() && newData.exists()",
+          ".validate": "newData.isString() && root.child('warehouseRush').child('results').child(newData.val()).exists() && $rank === (1000000 + root.child('warehouseRush').child('results').child(newData.val()).child('speedUnits').val()) + '_' + (1000000000 + root.child('warehouseRush').child('results').child(newData.val()).child('accuracyUnits').val()) + '_' + (9999999999999 - root.child('warehouseRush').child('results').child(newData.val()).child('createdAt').val()) + '_' + newData.val()"
+        }
+      }
+    }
+  }
+}

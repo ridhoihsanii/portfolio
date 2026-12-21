@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101f30" />
+  <title>Warehouse Rush — Typing Test</title>
+  <link rel="stylesheet" href="assets/css/warehouse-rush.css?v=2026122102" />
+  <link rel="stylesheet" href="assets/css/warehouse-page.css" />
+</head>
+<body class="wr-page">
+  <main class="wr-shell" id="wrShell">
+    <div class="wr-shell-bar"><a href="index.html#game" class="wr-return">← BACK TO PORTFOLIO</a></div>
+    <div class="wr-game" id="warehouseRush" aria-label="Warehouse Rush arcade game">
+      <header class="wr-header">
+        <div><p class="wr-eyebrow">WAREHOUSE ARCADE <span>//</span> TYPING SHIFT</p><h3>WAREHOUSE <span>RUSH</span></h3><p>Keep the packages moving!</p></div>
+        <div class="wr-header-actions"><span class="wr-status" id="wrStatus">READY</span><button type="button" class="wr-small-btn" id="wrSound" aria-label="Turn sound on" aria-pressed="false">SOUND OFF</button></div>
+      </header>
+      <div class="wr-scoreboard" aria-label="Current game statistics">
+        <div><span>NET WPM</span><strong id="wrWpm">0</strong></div>
+        <div><span>ACCURACY</span><strong id="wrAccuracy">100%</strong></div>
+        <div><span>RAW WPM</span><strong id="wrRaw">0</strong></div>
+        <div><span>TIME LEFT</span><strong id="wrTime">01:00</strong></div>
+        <div><span>WORDS</span><strong id="wrSorted">0</strong></div>
+      </div>
+      <div class="wr-difficulty"><span>60-SECOND TYPING TEST</span><span>WAREHOUSE STAGE: <strong id="wrDifficulty">1</strong></span></div>
+      <div class="wr-stage-heading"><span>SORTING CENTER <b>//</b> CONVEYOR 01</span><span>← TYPE THE FRONT PACKAGE</span></div>
+      <div class="wr-stage">
+        <canvas id="wrCanvas" width="960" height="480" aria-label="Warehouse conveyor. Type the word on the highlighted front package."></canvas>
+        <div class="wr-overlay wr-countdown" id="wrOverlay" aria-live="assertive" hidden><strong id="wrCountdown">3</strong></div>
+      </div>
+      <label class="wr-type-label" for="wrTyping">TYPE THE HIGHLIGHTED PACKAGE <span>·</span> TAP TO OPEN KEYBOARD</label>
+      <div class="wr-typing-row">
+        <input id="wrTyping" class="wr-typing" type="text" aria-label="Type the word on the active package" placeholder="Tap here to type..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" disabled />
+        <button type="button" class="wr-small-btn" id="wrBackspace" aria-label="Delete last character" disabled>⌫</button>
+      </div>
+      <div class="wr-footer"><span>TYPE TO SORT <b>·</b> BACKSPACE TO CORRECT</span><span id="wrRecords">BEST NET WPM: 0 · BEST ACCURACY: —</span></div>
+      <div class="wr-results wr-screen" id="wrRegistration" role="dialog" aria-modal="true" aria-labelledby="wrRegistrationTitle">
+        <div class="wr-results-panel">
+          <p class="wr-eyebrow">WELCOME TO THE SORTING CENTER</p>
+          <h4 id="wrRegistrationTitle">WAREHOUSE <span class="wr-gold">RUSH</span></h4>
+          <p class="wr-screen-intro">Type the words on the boxes. Your 60-second shift starts after the countdown.</p>
+          <form id="wrRegistrationForm">
+            <label class="wr-name-label" for="wrName">ENTER YOUR NAME</label>
+            <div class="wr-register-controls">
+              <input id="wrName" class="wr-typing" type="text" maxlength="16" autocomplete="nickname" placeholder="Player name" required />
+              <button type="submit" class="wr-start" id="wrStart" disabled>PLAY →</button>
+            </div>
+          </form>
+          <h5 class="wr-board-title">TOP 10 LEADERBOARD <span>· GLOBAL</span></h5>
+          <div class="wr-board-wrap"><table class="wr-board"><thead><tr><th>RANK</th><th>PLAYER</th><th>WPM</th><th>ACC.</th><th>LEVEL</th></tr></thead><tbody id="wrRegistrationBoard"></tbody></table></div>
+          <p class="wr-storage" id="wrRegistrationStorage"></p>
+        </div>
+      </div>
+      <div class="wr-results" id="wrResults" role="dialog" aria-modal="true" aria-labelledby="wrResultsTitle" hidden>
+        <div class="wr-results-panel">
+          <p class="wr-eyebrow">SHIFT COMPLETE <span>//</span> TYPING REPORT</p>
+          <h4 id="wrResultsTitle">YOUR RESULTS</h4>
+          <p class="wr-player">PLAYER: <strong id="wrFinalPlayer"></strong> <span class="wr-level" id="wrFinalLevel"></span></p>
+          <p class="wr-placement" id="wrPlacement" aria-live="polite"></p>
+          <div class="wr-results-main"><div><strong id="wrFinalWpm">0</strong><span>NET WPM</span></div><div><strong id="wrFinalAccuracy">100%</strong><span>ACCURACY</span></div></div>
+          <div class="wr-result-details">
+            <span>RAW WPM <strong id="wrFinalRaw">0</strong></span>
+            <span>CORRECT <strong id="wrFinalCorrect">0</strong></span>
+            <span>INCORRECT <strong id="wrFinalIncorrect">0</strong></span>
+            <span>CORRECTED <strong id="wrFinalCorrected">0</strong></span>
+            <span>WORDS <strong id="wrFinalWords">0</strong></span>
+            <span>CONSISTENCY <strong id="wrFinalConsistency">—</strong></span>
+          </div>
+          <p class="wr-storage" id="wrResultsStorage"></p>
+          <button type="button" class="wr-small-btn" id="wrRetrySave" hidden>RETRY SAVE</button>
+          <button type="button" class="wr-start" id="wrRetry">PLAY AGAIN →</button>
+          <button type="button" class="wr-small-btn" id="wrViewBoard">VIEW LEADERBOARD</button>
+          <button type="button" class="wr-small-btn" id="wrBackRegistration">BACK TO REGISTRATION</button>
+          <a class="wr-return" href="index.html#game">BACK TO PORTFOLIO</a>
+        </div>
+      </div>
+      <div class="wr-results wr-screen" id="wrLeaderboard" role="dialog" aria-modal="true" aria-labelledby="wrLeaderboardTitle" hidden>
+        <div class="wr-results-panel">
+          <p class="wr-eyebrow">WAREHOUSE ARCADE <span>//</span> GLOBAL</p>
+          <h4 id="wrLeaderboardTitle">TOP 10 LEADERBOARD</h4>
+          <div class="wr-board-wrap"><table class="wr-board"><thead><tr><th>RANK</th><th>PLAYER</th><th>WPM</th><th>ACC.</th><th>LEVEL</th></tr></thead><tbody id="wrFullBoard"></tbody></table></div>
+          <p class="wr-storage" id="wrBoardStorage"></p>
+          <button type="button" class="wr-start" id="wrBackResults">BACK TO RESULTS</button>
+          <button type="button" class="wr-small-btn" id="wrBoardRegistration">BACK TO REGISTRATION</button>
+        </div>
+      </div>
+      <p class="wr-sr-only" id="wrAnnounce" aria-live="polite"></p>
+    </div>
+  </main>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="firebase-config.js?v=2026122102"></script>
+  <script src="assets/js/warehouse-leaderboard.js"></script>
+  <script src="assets/js/warehouse-rush.js?v=2026122102"></script>
+</body>
+</html>

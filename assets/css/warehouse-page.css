@@ -1,0 +1,38 @@
+:root {
+  --font-mono: Consolas, "Courier New", monospace;
+  --font-main: Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; }
+.wr-page { overflow: hidden; background: #091520; color: #eef5fa; font-family: var(--font-mono); }
+.wr-page h3, .wr-page h4, .wr-page h5, .wr-page p { margin: 0; }
+.wr-shell { position: fixed; top: var(--wr-viewport-top, 0px); left: var(--wr-viewport-left, 0px); width: var(--wr-viewport-width, 100vw); height: var(--wr-viewport-height, 100vh); height: var(--wr-viewport-height, 100dvh); display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.wr-shell-bar { flex: none; width: min(100%, 1050px); margin: 0 auto; }
+.wr-shell-bar .wr-return { display: inline-block; padding: 10px; margin: 0; }
+.wr-page .wr-game { display: flex; flex: 1; flex-direction: column; width: min(100%, 1050px); max-height: 820px; min-height: 0; margin: 0 auto auto; overflow: hidden; }
+.wr-page .wr-header, .wr-page .wr-scoreboard, .wr-page .wr-difficulty, .wr-page .wr-stage-heading, .wr-page .wr-type-label, .wr-page .wr-typing-row, .wr-page .wr-footer { flex: none; }
+.wr-page .wr-stage { flex: 1; min-height: 80px; }
+.wr-page .wr-stage canvas { width: 100%; height: 100%; aspect-ratio: auto; }
+.wr-page .wr-results-panel { padding: 8px 0; }
+.wr-page button, .wr-page a { touch-action: manipulation; }
+.wr-page .wr-small-btn, .wr-page .wr-start { min-height: 44px; }
+@media (max-width: 700px), (max-height: 500px) {
+  .wr-page .wr-game { padding: 8px; border-radius: 6px; }
+  .wr-page .wr-header { flex-direction: row; align-items: center; margin-bottom: 5px; }
+  .wr-page .wr-header h3 { font-size: 1.1rem; }
+  .wr-page .wr-header p:not(.wr-eyebrow), .wr-page .wr-header .wr-eyebrow, .wr-page .wr-difficulty, .wr-page .wr-stage-heading, .wr-page .wr-footer { display: none; }
+  .wr-page .wr-scoreboard { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; margin-bottom: 5px; }
+  .wr-page .wr-scoreboard > div { padding: 4px; }
+  .wr-page .wr-scoreboard span { font-size: .45rem; }
+  .wr-page .wr-scoreboard strong, .wr-page .wr-scoreboard > div:first-child strong { font-size: .85rem; }
+  .wr-page .wr-type-label { padding: 5px 0; }
+  .wr-page .wr-shell-bar .wr-return { padding: 6px; }
+}
+.wr-keyboard-open .wr-header { margin-bottom: 3px; }
+.wr-keyboard-open .wr-header h3 { font-size: .9rem; }
+.wr-keyboard-open .wr-header p, .wr-keyboard-open .wr-header-actions, .wr-keyboard-open .wr-difficulty, .wr-keyboard-open .wr-stage-heading, .wr-keyboard-open .wr-footer { display: none; }
+.wr-keyboard-open .wr-scoreboard { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 3px; }
+.wr-keyboard-open .wr-scoreboard > div { padding: 3px; }
+.wr-keyboard-open .wr-scoreboard span { font-size: .45rem; }
+.wr-keyboard-open .wr-scoreboard strong, .wr-keyboard-open .wr-scoreboard > div:first-child strong { font-size: .8rem; }
+.wr-keyboard-open .wr-type-label { padding: 3px 0; }
