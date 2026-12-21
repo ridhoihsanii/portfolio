@@ -19,7 +19,8 @@
   <!-- AOS Animations -->
   <link rel="stylesheet" href="https://unpkg.com/aos@2.3.4/dist/aos.css" />
 
-  <link rel="stylesheet" href="style.css?v=2026112409" />
+  <link rel="stylesheet" href="style.css?v=2026122101" />
+  <link rel="stylesheet" href="assets/css/warehouse-rush.css" />
 </head>
 <body>
 
@@ -35,7 +36,7 @@
         <li><a href="#skills" class="nav-link">Skills</a></li>
         <li><a href="#experience" class="nav-link">Experience</a></li>
         <li><a href="#projects" class="nav-link">Projects</a></li>
-        <li><a href="#game" class="nav-link nav-link-game">🦕Dino Game</a></li>
+        <li><a href="#game" class="nav-link nav-link-game">Warehouse Rush</a></li>
         <li><a href="#contact" class="nav-link">Contact</a></li>
       </ul>
 
@@ -472,37 +473,83 @@
     </div>
   </section>
 
-  <!-- ─── DINO GAME ───────────────────────────────────────────────── -->
+  <!-- ─── WAREHOUSE RUSH ──────────────────────────────────────────── -->
   <section class="section" id="game">
     <div class="container">
       <div class="section-header" data-aos="fade-up">
         <span class="section-tag">Take a Break</span>
-        <h2 class="section-title">Dino Game</h2>
+        <h2 class="section-title">Warehouse Rush</h2>
       </div>
-      <p class="game-intro" data-aos="fade-up" data-aos-delay="100">
-        The classic Chrome Dino game — dodge cacti, duck under pterodactyls, and survive as long as you can!
-      </p>
-      <div class="game-controls" data-aos="fade-up" data-aos-delay="130">
-        <div class="game-ctrl-item">
-          <span class="game-ctrl-key">Space / ↑</span>
-          <span class="game-ctrl-desc">Jump</span>
+      <p class="wr-intro">Type the words on the packages. Your 60-second test starts after the countdown.</p>
+      <div class="wr-game" id="warehouseRush" aria-label="Warehouse Rush arcade game">
+        <header class="wr-header">
+          <div><p class="wr-eyebrow">WAREHOUSE ARCADE <span>//</span> TYPING SHIFT</p><h3>WAREHOUSE <span>RUSH</span></h3><p>Keep the packages moving!</p></div>
+          <div class="wr-header-actions"><span class="wr-status" id="wrStatus">READY</span><button type="button" class="wr-small-btn" id="wrSound" aria-label="Turn sound on" aria-pressed="false">SOUND OFF</button></div>
+        </header>
+        <div class="wr-scoreboard" aria-label="Current game statistics">
+          <div><span>NET WPM</span><strong id="wrWpm">0</strong></div>
+          <div><span>ACCURACY</span><strong id="wrAccuracy">100%</strong></div>
+          <div><span>RAW WPM</span><strong id="wrRaw">0</strong></div>
+          <div><span>TIME LEFT</span><strong id="wrTime">01:00</strong></div>
+          <div><span>WORDS</span><strong id="wrSorted">0</strong></div>
         </div>
-        <div class="game-ctrl-sep">·</div>
-        <div class="game-ctrl-item">
-          <span class="game-ctrl-key">↓</span>
-          <span class="game-ctrl-desc">Duck (dodge pterodactyl)</span>
+        <div class="wr-difficulty">
+          <span>60-SECOND TYPING TEST</span>
+          <span>WAREHOUSE STAGE: <strong id="wrDifficulty">1</strong></span>
         </div>
-      </div>
-      <div class="game-wrapper" data-aos="fade-up" data-aos-delay="150">
-        <iframe id="dinoGameFrame" src="dino-game.html?v=2026112407" title="Dino Game" scrolling="no" allowtransparency="true"></iframe>
-        <div class="game-play-overlay" id="gamePlayOverlay">
-          <button class="game-play-btn" id="gamePlayBtn" aria-label="Play Dino Game">
-            <svg viewBox="0 0 24 24" fill="white" xmlns="http://www.w3.org/2000/svg">
-              <path d="M8 5.14v14l11-7-11-7z"/>
-            </svg>
-          </button>
-          <p class="game-play-hint">Click to play &nbsp;·&nbsp; Space to jump</p>
+        <div class="wr-stage-heading"><span>SORTING CENTER <b>//</b> CONVEYOR 01</span><span>← TYPE THE FRONT PACKAGE</span></div>
+        <div class="wr-stage">
+          <canvas id="wrCanvas" width="960" height="480" aria-label="Warehouse conveyor. Type the word on the highlighted front package."></canvas>
+          <div class="wr-overlay wr-countdown" id="wrOverlay" aria-live="assertive" hidden><strong id="wrCountdown">3</strong></div>
         </div>
+        <label class="wr-type-label" for="wrTyping">TYPE THE HIGHLIGHTED PACKAGE <span>·</span> TAP TO OPEN KEYBOARD</label>
+        <div class="wr-typing-row">
+          <input id="wrTyping" class="wr-typing" type="text" aria-label="Type the word on the active package" placeholder="Type here..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" disabled />
+          <button type="button" class="wr-small-btn" id="wrBackspace" aria-label="Delete last character" disabled>⌫</button>
+        </div>
+        <div class="wr-footer"><span>TYPE TO SORT <b>·</b> BACKSPACE TO CORRECT</span><span id="wrRecords">BEST NET WPM: 0 · BEST ACCURACY: —</span></div>
+        <div class="wr-results wr-screen" id="wrRegistration" role="dialog" aria-modal="true" aria-labelledby="wrRegistrationTitle">
+          <div class="wr-results-panel">
+            <p class="wr-eyebrow">WELCOME TO THE SORTING CENTER</p>
+            <h4 id="wrRegistrationTitle">WAREHOUSE <span class="wr-gold">RUSH</span></h4>
+            <p class="wr-screen-intro">Type the words on the boxes. Your 60-second shift starts after the countdown.</p>
+            <form id="wrRegistrationForm">
+              <label class="wr-name-label" for="wrName">ENTER YOUR NAME</label>
+              <div class="wr-register-controls">
+                <input id="wrName" class="wr-typing" type="text" maxlength="16" autocomplete="nickname" placeholder="Player name" required />
+                <button type="submit" class="wr-start" id="wrStart" disabled>PLAY →</button>
+              </div>
+            </form>
+            <h5 class="wr-board-title">TOP 10 LEADERBOARD <span>· LOCAL DEVICE</span></h5>
+            <div class="wr-board-wrap"><table class="wr-board"><thead><tr><th>RANK</th><th>PLAYER</th><th>WPM</th><th>ACC.</th><th>LEVEL</th></tr></thead><tbody id="wrRegistrationBoard"></tbody></table></div>
+            <p class="wr-storage" id="wrRegistrationStorage"></p>
+          </div>
+        </div>
+        <div class="wr-results" id="wrResults" role="dialog" aria-modal="true" aria-labelledby="wrResultsTitle" hidden>
+          <div class="wr-results-panel">
+            <p class="wr-eyebrow">SHIFT COMPLETE <span>//</span> TYPING REPORT</p>
+            <h4 id="wrResultsTitle">YOUR RESULTS</h4>
+            <p class="wr-player">PLAYER: <strong id="wrFinalPlayer"></strong> <span class="wr-level" id="wrFinalLevel"></span></p>
+            <p class="wr-placement" id="wrPlacement" aria-live="polite"></p>
+            <div class="wr-results-main"><div><strong id="wrFinalWpm">0</strong><span>NET WPM</span></div><div><strong id="wrFinalAccuracy">100%</strong><span>ACCURACY</span></div></div>
+            <p class="wr-storage" id="wrResultsStorage"></p>
+            <button type="button" class="wr-start" id="wrRetry">PLAY AGAIN →</button>
+            <button type="button" class="wr-small-btn" id="wrViewBoard">VIEW LEADERBOARD</button>
+            <button type="button" class="wr-small-btn" id="wrBackRegistration">BACK TO REGISTRATION</button>
+            <a class="wr-return" href="#projects">BACK TO PORTFOLIO</a>
+          </div>
+        </div>
+        <div class="wr-results wr-screen" id="wrLeaderboard" role="dialog" aria-modal="true" aria-labelledby="wrLeaderboardTitle" hidden>
+          <div class="wr-results-panel">
+            <p class="wr-eyebrow">WAREHOUSE ARCADE <span>//</span> LOCAL DEVICE</p>
+            <h4 id="wrLeaderboardTitle">TOP 10 LEADERBOARD</h4>
+            <div class="wr-board-wrap"><table class="wr-board"><thead><tr><th>RANK</th><th>PLAYER</th><th>WPM</th><th>ACC.</th><th>LEVEL</th></tr></thead><tbody id="wrFullBoard"></tbody></table></div>
+            <p class="wr-storage" id="wrBoardStorage"></p>
+            <button type="button" class="wr-start" id="wrBackResults">BACK TO RESULTS</button>
+            <button type="button" class="wr-small-btn" id="wrBoardRegistration">BACK TO REGISTRATION</button>
+          </div>
+        </div>
+        <p class="wr-sr-only" id="wrAnnounce" aria-live="polite"></p>
       </div>
     </div>
   </section>
@@ -599,6 +646,7 @@
   <!-- AOS -->
   <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
   <script src="i18n.js?v=2026112715"></script>
-  <script src="script.js?v=2026112407"></script>
+  <script src="script.js?v=2026122101"></script>
+  <script src="assets/js/warehouse-rush.js"></script>
 </body>
 </html>

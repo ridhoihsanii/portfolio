@@ -160,9 +160,9 @@ test('portfolio and CV show the approved performance achievements', () => {
   }
 });
 
-test('mobile menu communicates its state and game iframe has a title', () => {
+test('mobile menu communicates its state and game canvas has a label', () => {
   assert.match(index, /id="hamburger"[^>]*aria-controls="navLinks"[^>]*aria-expanded="false"/);
-  assert.match(index, /<iframe[^>]+title="Dino Game"/);
+  assert.match(index, /<canvas[^>]+id="wrCanvas"[^>]+aria-label="[^"]+"/);
   assert.match(script, /setAttribute\('aria-expanded'/);
 });
 

@@ -144,9 +144,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── Share Button ──────────────────────────────────────────────
   initShareButton();
 
-  // ── Resume Run Game ───────────────────────────────────────────
-  initResumeRun();
-
 });
 
 function initDraggableBadges() {
@@ -368,51 +365,6 @@ function initShareButton() {
         document.execCommand('copy');
         ta.remove();
         setLabel('Copied!', true);
-      }
-    }
-  });
-}
-
-/* ═══════════════════════════════════════════════════════════
-   MINI GAME — HTML5 Canvas Game
-════════════════════════════════════════════════════════════ */
-function initResumeRun() {
-  const overlay = document.getElementById('gamePlayOverlay');
-  const playBtn = document.getElementById('gamePlayBtn');
-  const frame   = document.getElementById('dinoGameFrame');
-  if (!overlay || !playBtn || !frame) return;
-
-  function startGame() {
-    overlay.classList.add('hidden');
-    // Sync theme with iframe
-    try {
-      const t = document.documentElement.dataset.theme || 'dark';
-      frame.contentDocument && frame.contentDocument.body &&
-        frame.contentDocument.body.setAttribute('data-parent-theme', t);
-    } catch(e) {}
-    frame.focus();
-  }
-
-  const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown'];
-
-  function isGameSectionVisible() {
-    const section = frame.closest('section') || frame.parentElement;
-    if (!section) return false;
-    const rect = section.getBoundingClientRect();
-    return rect.top < window.innerHeight && rect.bottom > 0;
-  }
-
-  playBtn.addEventListener('click', startGame);
-  overlay.addEventListener('click', function(e) {
-    if (e.target === overlay) startGame();
-  });
-
-  document.addEventListener('keydown', function(e) {
-    if (!GAME_KEYS.includes(e.code)) return;
-    if (isGameSectionVisible()) {
-      e.preventDefault();
-      if ((e.code === 'Space' || e.code === 'ArrowUp') && !overlay.classList.contains('hidden')) {
-        startGame();
       }
     }
   });
