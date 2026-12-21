@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#101f30" />
   <title>Warehouse Rush — Typing Test</title>
-  <link rel="stylesheet" href="assets/css/warehouse-rush.css?v=2026122102" />
-  <link rel="stylesheet" href="assets/css/warehouse-page.css" />
+  <link rel="stylesheet" href="assets/css/warehouse-rush.css?v=2026122103" />
+  <link rel="stylesheet" href="assets/css/warehouse-page.css?v=2026122103" />
 </head>
 <body class="wr-page">
   <main class="wr-shell" id="wrShell">
@@ -29,9 +29,9 @@
         <canvas id="wrCanvas" width="960" height="480" aria-label="Warehouse conveyor. Type the word on the highlighted front package."></canvas>
         <div class="wr-overlay wr-countdown" id="wrOverlay" aria-live="assertive" hidden><strong id="wrCountdown">3</strong></div>
       </div>
-      <label class="wr-type-label" for="wrTyping">TYPE THE HIGHLIGHTED PACKAGE <span>·</span> TAP TO OPEN KEYBOARD</label>
       <div class="wr-typing-row">
-        <input id="wrTyping" class="wr-typing" type="text" aria-label="Type the word on the active package" placeholder="Tap here to type..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" disabled />
+        <input id="wrTyping" class="wr-hidden-input" type="text" aria-label="Type the word on the active package" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" disabled />
+        <button type="button" class="wr-small-btn wr-focus" id="wrFocus" disabled>OPEN KEYBOARD</button>
         <button type="button" class="wr-small-btn" id="wrBackspace" aria-label="Delete last character" disabled>⌫</button>
       </div>
       <div class="wr-footer"><span>TYPE TO SORT <b>·</b> BACKSPACE TO CORRECT</span><span id="wrRecords">BEST NET WPM: 0 · BEST ACCURACY: —</span></div>
@@ -92,6 +92,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="firebase-config.js?v=2026122102"></script>
   <script src="assets/js/warehouse-leaderboard.js"></script>
-  <script src="assets/js/warehouse-rush.js?v=2026122102"></script>
+  <script src="assets/js/warehouse-rush.js?v=2026122103"></script>
 </body>
 </html>

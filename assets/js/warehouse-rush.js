@@ -164,7 +164,7 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const ui = {};
   ['Status', 'Sound', 'Wpm', 'Accuracy', 'Raw', 'Time', 'Sorted', 'Difficulty',
-    'Overlay', 'Start', 'Typing', 'Backspace', 'Records', 'Announce', 'Results', 'Retry', 'FinalWpm', 'FinalAccuracy',
+    'Overlay', 'Start', 'Typing', 'Focus', 'Backspace', 'Records', 'Announce', 'Results', 'Retry', 'FinalWpm', 'FinalAccuracy',
     'Registration', 'RegistrationForm',
     'Name', 'Countdown', 'RegistrationBoard', 'Leaderboard', 'FullBoard', 'ViewBoard', 'BackResults',
     'BackRegistration', 'BoardRegistration', 'FinalPlayer', 'FinalLevel', 'Placement', 'RetrySave',
@@ -387,7 +387,8 @@
     ui.Time.textContent = formatTime(preparing ? 60 : Math.ceil(60 - game.elapsed));
     ui.Sorted.textContent = preparing ? 0 : game.sorted;
     ui.Difficulty.textContent = preparing ? 1 : game.stage;
-    ui.Typing.disabled = screen !== 'playing';
+    ui.Typing.disabled = screen !== 'playing' && screen !== 'countdown';
+    ui.Focus.disabled = ui.Typing.disabled;
     ui.Backspace.disabled = screen !== 'playing';
     ui.Start.disabled = !ui.Name.value.trim();
     ui.Records.textContent = `BEST NET WPM: ${records.bestWpm.toFixed(1)} · BEST ACCURACY: ${records.bestAccuracy === null ? '—' : records.bestAccuracy.toFixed(1) + '%'}`;
@@ -501,6 +502,7 @@
     ui.Countdown.textContent = '3';
     ui.Typing.value = '';
     sync();
+    ui.Typing.focus({ preventScroll: true });
     countdownTick();
   }
   function registration() {
@@ -691,7 +693,7 @@
     if (!name) return;
     playerName = name;
     ui.Name.value = name;
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+    if (!window.matchMedia('(pointer: coarse)').matches && !document.fullscreenElement && document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen().catch(error => console.warn('Warehouse Rush fullscreen unavailable:', error));
     }
     beginCountdown();
@@ -710,6 +712,10 @@
     beep('good');
   });
   ui.Typing.addEventListener('keydown', event => {
+    if (screen !== 'playing') {
+      if (event.cancelable && (event.key === 'Backspace' || event.key.length === 1)) event.preventDefault();
+      return;
+    }
     if (screen === 'playing' && event.ctrlKey && ['+', '=', '-', '_', '0'].includes(event.key)) {
       event.preventDefault(); event.stopPropagation();
     } else if (event.cancelable && event.key === 'Backspace') {
@@ -719,12 +725,17 @@
     }
   });
   ui.Typing.addEventListener('beforeinput', event => {
+    if (screen !== 'playing') {
+      if (event.cancelable) event.preventDefault();
+      return;
+    }
     if (!event.isComposing && event.inputType === 'deleteContentBackward' && event.cancelable) {
       event.preventDefault();
       backspace();
     }
   });
   ui.Typing.addEventListener('input', event => {
+    if (screen !== 'playing') { ui.Typing.value = ''; return; }
     if (event.isComposing) return;
     if (event.inputType === 'deleteContentBackward') { backspace(); return; }
     const characters = ui.Typing.value;
@@ -733,6 +744,7 @@
   });
   ui.Typing.addEventListener('paste', event => event.preventDefault());
   ui.Typing.addEventListener('drop', event => event.preventDefault());
+  ui.Focus.addEventListener('click', () => ui.Typing.focus({ preventScroll: true }));
   canvas.addEventListener('wheel', event => {
     if (screen === 'playing' && event.ctrlKey) event.preventDefault();
   }, { passive: false });

@@ -46,11 +46,12 @@
 .wr-panel > p:not(.wr-eyebrow) { color: #d3e1e9; margin: 8px auto; font-family: var(--font-main); font-size: clamp(.7rem, 1.5vw, .9rem); line-height: 1.35; }
 .wr-start { margin-top: 5px; padding: 10px 18px; border: 0; border-bottom: 4px solid #a5631b; border-radius: 3px; color: #182333; background: #ffc252; font-weight: 800 !important; font-size: .78rem !important; }
 .wr-start:hover { background: #ffda84; }
-.wr-type-label { display: block; padding: 10px 0 5px; color: #bdccd7; font-size: .6rem; }
-.wr-type-label span { color: #ffc252; }
-.wr-typing-row { display: flex; gap: 6px; }
+.wr-typing-row { position: relative; display: flex; gap: 6px; padding-top: 6px; }
+.wr-hidden-input { position: absolute; left: 8px; top: 50%; width: 1px; height: 1px; padding: 0; border: 0; opacity: .01; font-size: 16px; }
+.wr-typing-row:focus-within .wr-focus { outline: 3px solid #fff; outline-offset: 2px; }
 .wr-typing { flex: 1; width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #52758a; border-radius: 4px; background: #152b3c; color: #fff; font: inherit; font-size: 1rem; }
 .wr-typing-row button { min-width: 48px; font-size: 1.1rem !important; }
+.wr-typing-row .wr-focus { flex: 1; font-size: .6rem !important; }
 .wr-typing::placeholder { color: #a7bdcb; }
 .wr-typing:focus-visible, .wr-return:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .wr-typing:disabled { opacity: .6; }
